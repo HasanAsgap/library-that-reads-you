@@ -22,6 +22,14 @@ import { fileURLToPath } from 'node:url';
 const outDir = process.env.MAKEFUN_OUTPUT_DIR || '/output';
 const repoDir = dirname(fileURLToPath(import.meta.url));
 
+// Fail fast with a readable message (not a raw cpSync stack trace) if the
+// repository layout is not what this program expects.
+for (const needed of ['game', 'screenshots']) {
+  if (!existsSync(join(repoDir, needed))) {
+    throw new Error(`main.ts: no ${needed}/ under the repository directory ${repoDir}`);
+  }
+}
+
 // A clean output directory every run, so the two grader runs agree byte for byte.
 if (existsSync(outDir)) {
   rmSync(outDir, { recursive: true, force: true });
