@@ -15,7 +15,7 @@
 // Resolving from import.meta.url makes the program work from any cwd.
 
 import { buildDossier } from './vendor/makefun-game.ts';
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,10 +31,15 @@ for (const needed of ['game', 'screenshots']) {
 }
 
 // A clean output directory every run, so the two grader runs agree byte for byte.
-if (existsSync(outDir)) {
-  rmSync(outDir, { recursive: true, force: true });
-}
+// NOTE: /output is a bind mount in the grader container — removing the directory
+// itself (rmSync on /output) fails with EBUSY ("Device or resource busy").
+// Only ever remove its CONTENTS, never the mount point itself.
+// (Applied 7 Des 2026 by coordinator: resubmit 01a24d93 failed server-side with
+// exit 1 from exactly this rmSync; reproduced locally on a tmpfs mount point.)
 mkdirSync(outDir, { recursive: true });
+for (const entry of readdirSync(outDir)) {
+  rmSync(join(outDir, entry), { recursive: true, force: true });
+}
 
 cpSync(join(repoDir, 'game'), join(outDir, 'game'), { recursive: true });
 cpSync(join(repoDir, 'screenshots'), join(outDir, 'screenshots'), { recursive: true });
