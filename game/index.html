@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>THE LIBRARY THAT READS YOU — a point and click game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #0a1418; height: 100%; overflow: hidden; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: #e8d9b0; }
+  #stage {
+    position: relative; width: 1280px; height: 720px; margin: 0 auto;
+    background: #17323a; overflow: hidden;
+    transform-origin: top center;
+  }
+  #scene { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; display: block; }
+
+  /* Top bar: title | room | dawn countdown. */
+  #topbar {
+    position: absolute; left: 0; top: 0; width: 1280px; height: 42px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px; background: rgba(8, 18, 22, 0.88);
+    border-bottom: 2px solid #c9a24a; z-index: 5;
+  }
+  #game-title { font-size: 20px; font-weight: bold; letter-spacing: 2px; color: #f2b04e; }
+  #room-name { font-size: 13px; letter-spacing: 3px; color: #cfe4ef; }
+  #dawn-clock {
+    font-size: 20px; font-weight: bold; letter-spacing: 1px; color: #e8d9b0;
+    background: rgba(242, 176, 78, 0.14); border: 1px solid #c9a24a;
+    padding: 3px 12px; border-radius: 4px;
+  }
+  #dawn-clock.urgent { color: #ff8a7a; border-color: #c0392b; }
+  #dawn-clock.safe { color: #7ec850; border-color: #7ec850; }
+  #dawn-clock.late { color: #ff8a7a; border-color: #c0392b; }
+
+  /* Objectives checklist, top-left. */
+  #objectives {
+    position: absolute; left: 14px; top: 54px; width: 302px; z-index: 5;
+    background: rgba(8, 18, 22, 0.82); border: 1px solid rgba(201, 162, 74, 0.7);
+    border-radius: 6px; padding: 8px 10px;
+  }
+  .obj-head { font-size: 13px; font-weight: bold; letter-spacing: 2px; color: #f2b04e; margin-bottom: 4px; }
+  .obj-row { font-size: 13px; line-height: 1.55; color: #d8c9a0; }
+  .obj-row.done { color: #7ec850; text-decoration: line-through; }
+  .obj-mark { display: inline-block; width: 20px; }
+
+  /* Whisper ticker, top-right under the bar. */
+  #whisper {
+    position: absolute; right: 14px; top: 54px; max-width: 560px; z-index: 5;
+    font-style: italic; font-size: 14px; color: #b8cdd8; text-align: right;
+    background: rgba(8, 18, 22, 0.6); padding: 5px 10px; border-radius: 4px;
+  }
+
+  /* Hotspot labels: name + sub-label, glowing, clickable. */
+  #hotspot-labels { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; z-index: 4; pointer-events: none; }
+  .hotspot-label {
+    position: absolute; width: 172px; text-align: center; pointer-events: auto;
+    cursor: pointer; animation: hs-glow 2.2s ease-in-out infinite;
+  }
+  @keyframes hs-glow {
+    0%, 100% { filter: drop-shadow(0 0 2px rgba(242, 176, 78, 0.4)); }
+    50% { filter: drop-shadow(0 0 12px rgba(242, 176, 78, 0.95)); }
+  }
+  .hs-name {
+    font-size: 14px; font-weight: bold; letter-spacing: 1px; color: #fbe9a8;
+    background: rgba(10, 16, 20, 0.85); border: 1px solid #c9a24a;
+    border-radius: 4px; padding: 3px 6px;
+  }
+  .hs-sub { font-size: 11px; font-style: italic; color: #d8c9a0; margin-top: 2px; text-shadow: 0 1px 2px #000; }
+
+  /* Dialogue box, bottom-left above the inventory band. */
+  #dialogue-box {
+    position: absolute; left: 40px; bottom: 88px; width: 780px; min-height: 76px; z-index: 5;
+    background: rgba(10, 16, 20, 0.9); border: 2px solid #c9a24a; border-radius: 8px;
+    padding: 12px 16px;
+  }
+  #dialogue-text { font-size: 16px; line-height: 1.45; color: #f4ead0; }
+
+  /* Bottom band: inventory slots left, hints + content footer right. */
+  #bottom-band {
+    position: absolute; left: 0; bottom: 0; width: 1280px; height: 78px; z-index: 5;
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(8, 18, 22, 0.92); border-top: 2px solid #c9a24a; padding: 0 16px;
+  }
+  #inventory { display: flex; gap: 10px; }
+  .inv-slot {
+    width: 150px; height: 60px; border: 1px solid #5a4a2a; border-radius: 6px;
+    background: rgba(20, 30, 34, 0.9); display: flex; align-items: center; gap: 8px; padding: 0 8px;
+  }
+  .inv-slot.filled { border-color: #c9a24a; background: rgba(60, 44, 16, 0.85); }
+  .inv-icon { font-size: 24px; color: #f2b04e; width: 28px; text-align: center; }
+  .inv-name { font-size: 12px; font-weight: bold; letter-spacing: 0.5px; color: #e8d9b0; line-height: 1.2; }
+  .inv-slot.empty .inv-name { color: #6a6250; font-weight: normal; font-style: italic; }
+  #foot-right { text-align: right; }
+  #hints { font-size: 12px; letter-spacing: 1px; color: #cfe4ef; margin-bottom: 4px; }
+  #content-footer { font-size: 11px; letter-spacing: 0.5px; color: #b89a4e; }
+
+  /* Cursor verb label. */
+  #cursor-label {
+    position: absolute; display: none; z-index: 9; pointer-events: none;
+    font-size: 12px; font-weight: bold; letter-spacing: 1px; color: #0a1418;
+    background: #f2b04e; padding: 3px 8px; border-radius: 3px;
+  }
+
+  /* Dial + book panels (centre modals). */
+  .modal {
+    position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%);
+    width: 560px; z-index: 8; display: none;
+    background: rgba(10, 16, 20, 0.97); border: 2px solid #c9a24a; border-radius: 10px;
+    padding: 18px 22px; text-align: center;
+  }
+  .modal h2 { font-size: 18px; letter-spacing: 2px; color: #f2b04e; margin-bottom: 8px; }
+  .modal p { font-size: 14px; line-height: 1.5; color: #d8c9a0; margin-bottom: 12px; }
+  #dial-row { display: flex; gap: 16px; justify-content: center; margin-bottom: 12px; }
+  .dial {
+    width: 64px; height: 64px; font-size: 30px; font-weight: bold; font-family: Georgia, serif;
+    color: #f2c96a; background: #2c2113; border: 2px solid #c9a24a; border-radius: 50%; cursor: pointer;
+  }
+  .dial:hover { background: #4a3416; }
+  #dial-unlock {
+    font-size: 15px; font-weight: bold; letter-spacing: 1px; font-family: Georgia, serif;
+    color: #0a1418; background: #f2b04e; border: none; border-radius: 6px; padding: 10px 18px; cursor: pointer;
+  }
+  #dial-unlock:disabled { background: #5a4a2a; color: #9a8a62; cursor: default; }
+  .book-choice {
+    display: block; width: 100%; text-align: left; margin-bottom: 8px;
+    background: #2c2113; border: 1px solid #c9a24a; border-radius: 6px; padding: 10px 14px; cursor: pointer;
+  }
+  .book-choice:hover { background: #4a3416; }
+  .book-title { display: block; font-size: 15px; font-weight: bold; color: #f4ead0; font-family: Georgia, serif; }
+  .book-stamp { display: block; font-size: 12px; font-style: italic; color: #b89a4e; margin-top: 2px; }
+
+  /* Full overlays: title + ending. */
+  .overlay {
+    position: absolute; left: 0; top: 0; width: 1280px; height: 720px; z-index: 10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(6, 12, 15, 0.88); text-align: center; padding: 40px;
+  }
+  .overlay h1 { font-size: 44px; letter-spacing: 4px; color: #f2b04e; margin-bottom: 10px; }
+  .overlay h2 { font-size: 18px; font-style: italic; font-weight: normal; color: #cfe4ef; margin-bottom: 22px; }
+  .overlay p { font-size: 16px; line-height: 1.6; color: #e8d9b0; max-width: 760px; margin-bottom: 14px; }
+  .overlay .foot { font-size: 12px; letter-spacing: 1px; color: #b89a4e; margin-top: 8px; }
+  .big-button {
+    font-size: 18px; font-weight: bold; letter-spacing: 2px; font-family: Georgia, serif;
+    color: #0a1418; background: #f2b04e; border: none; border-radius: 8px;
+    padding: 14px 30px; cursor: pointer; margin-top: 10px;
+  }
+  .big-button:hover { background: #fbe9a8; }
+  #ending-screen {
+    display: none;
+    background: linear-gradient(rgba(6, 12, 15, 0.45), rgba(6, 12, 15, 0.93) 62%);
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="scene"></canvas>
+
+  <div id="topbar">
+    <div id="game-title">THE LIBRARY THAT READS YOU</div>
+    <div id="room-name">THE READING ROOM · MIDNIGHT</div>
+    <div id="dawn-clock">DAWN IN 05:00</div>
+  </div>
+
+  <div id="objectives"></div>
+  <div id="whisper"></div>
+  <div id="hotspot-labels"></div>
+
+  <div id="dialogue-box"><div id="dialogue-text">Click a hotspot. The library is listening.</div></div>
+
+  <div id="bottom-band">
+    <div id="inventory"></div>
+    <div id="foot-right">
+      <div id="hints"></div>
+      <div id="content-footer"></div>
+    </div>
+  </div>
+
+  <div id="cursor-label"></div>
+
+  <div id="dial-panel" class="modal">
+    <h2>THREE BRASS DIALS</h2>
+    <p id="dial-hint">The stamp reads MAR 17 — March is the third month.</p>
+    <div id="dial-row"></div>
+    <button id="dial-unlock" disabled>SET THE DIALS</button>
+  </div>
+
+  <div id="book-panel" class="modal">
+    <h2>THREE BOOKS SLEEP HERE</h2>
+    <p>Only one bears the stamp that matches your torn card. Choose with care — the stamp never lies.</p>
+    <div id="book-list"></div>
+  </div>
+
+  <div id="title-screen" class="overlay">
+    <h1>THE LIBRARY THAT READS YOU</h1>
+    <h2>return the book that has your name in it</h2>
+    <p>You are Ember Marlow, night reader. The Book of Hours is overdue — and the library has
+    started reading <i>you</i>. Find the torn card, take the brass key, open the forbidden
+    cabinet, and return the book before dawn. Madam Ivo remembers everything you do.</p>
+    <p>One rule: the library never forgets a borrower.</p>
+    <button id="begin-button" class="big-button">BEGIN READING</button>
+    <div class="foot">1 READING ROOM · 12 WHISPERING SHELVES · 3 STORY PUZZLES · 1 LIBRARIAN WHO REMEMBERS · 2 ENDINGS · 9 NAMED BOOKS</div>
+  </div>
+
+  <div id="ending-screen" class="overlay">
+    <h1 id="ending-title">THE LIBRARY LETS YOU GO</h1>
+    <p id="ending-body"></p>
+    <button id="again-button" class="big-button">READ AGAIN</button>
+    <div class="foot">CLICK walk + use · TAB inventory · H hints · M mute · R restart</div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
